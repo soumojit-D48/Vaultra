@@ -1,0 +1,10 @@
+node_modules/
+artifacts/
+cache/
+.env
+coverage/
+coverage.json
+*.tsbuildinfo
+!hardhat/artifacts/.gitkeep
+
+docs

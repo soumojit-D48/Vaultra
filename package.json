@@ -1,0 +1,23 @@
+{
+  "name": "vaultra",
+  "private": true,
+  "scripts": {
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "lint": "pnpm -r lint",
+    "compile:contracts": "pnpm --filter @vaultra/hardhat compile",
+    "test:contracts": "pnpm --filter @vaultra/hardhat test",
+    "coverage:contracts": "pnpm --filter @vaultra/hardhat coverage",
+    "format": "prettier --check \"**/*.{ts,tsx,json}\"",
+    "format:fix": "prettier --write \"**/*.{ts,tsx,json}\""
+  },
+  "devDependencies": {
+    "prettier": "^3.0.0",
+    "prettier-plugin-solidity": "^2.0.0",
+    "typescript": "^5.0.0"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=10.0.0"
+  }
+}
