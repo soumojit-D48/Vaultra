@@ -5,7 +5,7 @@ import "@nomicfoundation/hardhat-toolbox-viem";
 import "@nomicfoundation/hardhat-verify";
 import "dotenv/config";
 
-mkdirSync(resolve("artifacts/build-info"), { recursive: true });
+mkdirSync(resolve(__dirname, "..", "artifacts", "build-info"), { recursive: true });
 
 const SEPOLIA_RPC_URL = process.env.SEPOLIA_RPC_URL || "";
 const DEPLOYER_PRIVATE_KEY = process.env.DEPLOYER_PRIVATE_KEY || "";
@@ -28,8 +28,9 @@ const config: HardhatUserConfig = {
     apiKey: ETHERSCAN_API_KEY,
   },
   paths: {
-    sources: "../src",
-    tests: "../test",
+    root: "..",
+    sources: "./src",
+    tests: "./test",
   },
 };
 
