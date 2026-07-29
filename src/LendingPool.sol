@@ -251,8 +251,97 @@ contract LendingPool is ILendingPool, ReentrancyGuard, Ownable2Step, Pausable {
     }
 
     /// @inheritdoc ILendingPool
-    function liquidate(address, address, address, uint256) external pure {
-        revert TransferFailed(); // not yet implemented
+    /// @dev Liquidation is intentionally NOT gated by `whenNotPaused` — it is a safety
+    ///      mechanism that must remain operational during emergencies.
+    function liquidate(
+        address user,
+        address debtAsset,
+        address collateralAsset,
+        uint256 debtAmount
+    ) external nonReentrant {
+        if (debtAmount == 0) revert ZeroAmount();
+        if (_markets[debtAsset].asset == address(0)) revert MarketNotFound();
+        if (_markets[collateralAsset].asset == address(0)) revert MarketNotFound();
+        if (!_markets[debtAsset].isActive) revert MarketNotActive();
+
+        _accrueInterest(debtAsset);
+
+        // --- Validate debt and health ---
+        uint256 currentDebt;
+        {
+            Position storage debtPos = _positions[user][debtAsset];
+            if (debtPos.borrowedAmount == 0) revert InsufficientDebt();
+            currentDebt = InterestMath.calculateCurrentDebt(
+                debtPos.borrowedAmount,
+                debtPos.borrowIndexAtDeposit,
+                _markets[debtAsset].borrowIndex
+            );
+        }
+
+        {
+            (uint256 healthFactor,,) = _calculateHealthFactor(user);
+            if (healthFactor >= WAD) revert PositionNotLiquidatable();
+        }
+
+        // --- Close factor enforcement ---
+        uint256 repayAmount = debtAmount;
+        if (repayAmount > (currentDebt * closeFactor) / WAD) revert ExceedsCloseFactor();
+
+        // --- Calculate collateral to seize ---
+        uint256 collateralSeized;
+        {
+            (uint256 debtPrice,) = priceOracle.getAssetPrice(debtAsset);
+            (uint256 collateralPrice,) = priceOracle.getAssetPrice(collateralAsset);
+            collateralSeized = _calculateCollateralSeized(
+                repayAmount,
+                debtPrice,
+                _assetDecimals[debtAsset],
+                collateralPrice,
+                _assetDecimals[collateralAsset],
+                _markets[collateralAsset].liquidationBonus
+            );
+        }
+
+        // Cap to user's deposited collateral
+        Position storage collateralPos = _positions[user][collateralAsset];
+        if (collateralSeized > collateralPos.deposited) {
+            collateralSeized = collateralPos.deposited;
+        }
+
+        // --- Update debt position ---
+        {
+            Position storage debtPos = _positions[user][debtAsset];
+            uint256 principalReduction = (repayAmount * debtPos.borrowIndexAtDeposit)
+                / _markets[debtAsset].borrowIndex;
+
+            if (repayAmount >= currentDebt) {
+                debtPos.borrowedAmount = 0;
+                debtPos.borrowIndexAtDeposit = 0;
+            } else {
+                debtPos.borrowedAmount = ((currentDebt - repayAmount)
+                    * debtPos.borrowIndexAtDeposit)
+                    / _markets[debtAsset].borrowIndex;
+            }
+
+            _markets[debtAsset].totalBorrowed -= principalReduction;
+        }
+
+        // --- Update collateral position ---
+        collateralPos.deposited -= collateralSeized;
+        _markets[collateralAsset].totalSupplied -= collateralSeized;
+
+        // --- Transfers ---
+        IERC20(debtAsset).safeTransferFrom(msg.sender, address(this), repayAmount);
+        IERC20(collateralAsset).safeTransfer(msg.sender, collateralSeized);
+
+        emit Liquidated(
+            msg.sender,
+            user,
+            debtAsset,
+            repayAmount,
+            collateralAsset,
+            collateralSeized
+        );
     }
 
     // ─── View Functions ───
@@ -327,6 +416,35 @@ contract LendingPool is ILendingPool, ReentrancyGuard, Ownable2Step, Pausable {
             elapsed
         );
         market.lastAccrualTimestamp = block.timestamp;
+    }
+
+    /// @dev Calculate the amount of collateral to seize given a debt repayment amount.
+    ///      collateralSeized = (debtAmount × debtPrice / collateralPrice) × (1 + bonus),
+    ///      with decimal adjustments to convert between token units.
+    function _calculateCollateralSeized(
+        uint256 debtAmount,
+        uint256 debtPrice,
+        uint8 debtDecimals,
+        uint256 collateralPrice,
+        uint8 collateralDecimals,
+        uint256 liquidationBonus
+    ) internal pure returns (uint256) {
+        // Convert debt amount to USD value (WAD) using the oracle price
+        uint256 debtValueUsd = HealthFactorLib.calculateCollateralValue(
+            debtAmount,
+            debtPrice,
+            debtDecimals
+        );
+
+        // Apply liquidation bonus: collateral value = debt value × (1 + bonus)
+        uint256 collateralValueUsd = (debtValueUsd * (WAD + liquidationBonus)) / WAD;
+
+        // Inverse of calculateCollateralValue: convert USD value back to token amount
+        if (collateralDecimals >= 10) {
+            return (collateralValueUsd * (10 ** (collateralDecimals - 10))) / collateralPrice;
+        } else {
+            return collateralValueUsd / (collateralPrice * (10 ** (10 - collateralDecimals)));
+        }
     }
 
     /// @dev Check that the user's health factor is >= 1 after a borrow/withdraw.
