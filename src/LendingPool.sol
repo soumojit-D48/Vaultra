@@ -23,7 +23,7 @@ interface IERC20Metadata {
 /// @dev Implements ILendingPool. Uses OpenZeppelin for access control, reentrancy protection, and pausability.
 ///
 ///      Phase 5 scope: deposit, borrow, interest accrual, admin market management, pause behavior.
-///      Phase 6 will add: repay, withdraw.
+///      Phase 6 scope: repay, withdraw.
 ///      Phase 7 will add: liquidation.
 ///
 /// @dev Key invariants:
@@ -132,7 +132,7 @@ contract LendingPool is ILendingPool, ReentrancyGuard, Ownable2Step, Pausable {
         _unpause();
     }
 
-    // ─── Core Functions (Phase 5: deposit + borrow) ───
+    // ─── Core Functions (Phase 5+6: deposit, borrow, repay, withdraw) ───
 
     /// @inheritdoc ILendingPool
     function deposit(address asset, uint256 amount) external nonReentrant whenNotPaused {
@@ -180,16 +180,74 @@ contract LendingPool is ILendingPool, ReentrancyGuard, Ownable2Step, Pausable {
         emit Borrowed(msg.sender, asset, amount);
     }
 
-    // ─── Stubs (Phase 6: repay/withdraw, Phase 7: liquidate) ───
-
     /// @inheritdoc ILendingPool
-    function repay(address, uint256) external pure {
-        revert TransferFailed(); // not yet implemented
+    function repay(address asset, uint256 amount) external nonReentrant whenNotPaused {
+        if (amount == 0) revert ZeroAmount();
+        if (_markets[asset].asset == address(0)) revert MarketNotFound();
+        if (!_markets[asset].isActive) revert MarketNotActive();
+
+        _accrueInterest(asset);
+
+        Position storage pos = _positions[msg.sender][asset];
+        if (pos.borrowedAmount == 0) revert InsufficientDebt();
+
+        // Calculate current debt including accrued interest
+        uint256 currentDebt = InterestMath.calculateCurrentDebt(
+            pos.borrowedAmount,
+            pos.borrowIndexAtDeposit,
+            _markets[asset].borrowIndex
+        );
+
+        // Cap repayment to actual debt (overpayment handling)
+        uint256 repayAmount = amount > currentDebt ? currentDebt : amount;
+
+        // Calculate principal portion to reduce totalBorrowed
+        // (totalBorrowed tracks principal only, not interest)
+        uint256 principalReduction = (repayAmount * pos.borrowIndexAtDeposit)
+            / _markets[asset].borrowIndex;
+
+        // Update position
+        if (repayAmount >= currentDebt) {
+            // Full repayment — zero out position
+            pos.borrowedAmount = 0;
+            pos.borrowIndexAtDeposit = 0;
+        } else {
+            // Partial repayment — reduce principal proportionally
+            pos.borrowedAmount = ((currentDebt - repayAmount) * pos.borrowIndexAtDeposit)
+                / _markets[asset].borrowIndex;
+        }
+
+        // Update market totals (principal only)
+        _markets[asset].totalBorrowed -= principalReduction;
+
+        // Transfer tokens from repayer to pool
+        IERC20(asset).safeTransferFrom(msg.sender, address(this), repayAmount);
+
+        emit Repaid(msg.sender, asset, repayAmount);
     }
 
     /// @inheritdoc ILendingPool
-    function withdraw(address, uint256) external pure {
-        revert TransferFailed(); // not yet implemented
+    function withdraw(address asset, uint256 amount) external nonReentrant whenNotPaused {
+        if (amount == 0) revert ZeroAmount();
+        if (_markets[asset].asset == address(0)) revert MarketNotFound();
+        if (!_markets[asset].isActive) revert MarketNotActive();
+
+        _accrueInterest(asset);
+
+        Position storage pos = _positions[msg.sender][asset];
+        if (amount > pos.deposited) revert InsufficientDeposit();
+
+        // Update position and market
+        pos.deposited -= amount;
+        _markets[asset].totalSupplied -= amount;
+
+        // Check health factor after withdrawal
+        _checkHealthFactor(msg.sender);
+
+        // Transfer tokens from pool to withdrawer
+        IERC20(asset).safeTransfer(msg.sender, amount);
+
+        emit Withdrawn(msg.sender, asset, amount);
     }
 
     /// @inheritdoc ILendingPool
