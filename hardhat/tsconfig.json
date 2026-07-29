@@ -1,0 +1,12 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "CommonJS",
+    "moduleResolution": "node",
+    "outDir": "dist",
+    "rootDir": "."
+  },
+  "include": ["hardhat.config.ts", "deploy/**/*.ts", "tasks/**/*.ts"],
+  "exclude": ["node_modules", "dist"]
+}

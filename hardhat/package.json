@@ -1,0 +1,27 @@
+{
+  "name": "@vaultra/hardhat",
+  "private": true,
+  "scripts": {
+    "compile": "hardhat compile",
+    "deploy": "hardhat run deploy/001_deploy_lending_pool.ts",
+    "test": "hardhat test",
+    "coverage": "cross-env SOLIDITY_COVERAGE=true hardhat coverage",
+    "node": "hardhat node",
+    "lint": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox-viem": "^3.0.0",
+    "@nomicfoundation/hardhat-verify": "^2.0.0",
+    "@types/node": "^20.19.43",
+    "cross-env": "^7.0.3",
+    "dotenv": "^16.0.0",
+    "hardhat": "^2.22.0",
+    "solidity-coverage": "^0.8.16",
+    "typescript": "^5.0.0"
+  },
+  "dependencies": {
+    "@chainlink/contracts": "^1.5.0",
+    "@openzeppelin/contracts": "^5.6.1",
+    "viem": "^2.0.0"
+  }
+}
