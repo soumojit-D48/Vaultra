@@ -15,6 +15,7 @@
     "@types/node": "^20.19.43",
     "cross-env": "^7.0.3",
     "dotenv": "^16.0.0",
+    "fast-check": "^4.9.0",
     "hardhat": "^2.22.0",
     "solidity-coverage": "^0.8.16",
     "typescript": "^5.0.0"
