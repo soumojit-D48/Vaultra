@@ -8,6 +8,9 @@ importers:
 
   .:
     devDependencies:
+      '@openzeppelin/contracts':
+        specifier: ^5.6.1
+        version: 5.6.1
       prettier:
         specifier: ^3.0.0
         version: 3.9.4
