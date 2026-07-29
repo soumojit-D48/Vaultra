@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": "."
+  },
+  "include": ["abis/**/*.json", "addresses/**/*.ts", "types/**/*.ts"],
+  "exclude": ["node_modules", "dist"]
+}
