@@ -3,7 +3,10 @@
   "private": true,
   "scripts": {
     "compile": "hardhat compile",
-    "deploy": "hardhat run deploy/001_deploy_lending_pool.ts",
+    "deploy": "hardhat run deploy/999_full_deploy.ts",
+    "deploy:core": "hardhat run deploy/001_deploy_lending_pool.ts",
+    "deploy:mocks": "hardhat run deploy/002_deploy_mocks.ts",
+    "deploy:market": "hardhat run deploy/003_add_market.ts",
     "test": "hardhat test",
     "coverage": "cross-env SOLIDITY_COVERAGE=true hardhat coverage",
     "node": "hardhat node",

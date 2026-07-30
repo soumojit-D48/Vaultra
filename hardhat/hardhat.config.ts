@@ -5,6 +5,10 @@ import "@nomicfoundation/hardhat-toolbox-viem";
 import "@nomicfoundation/hardhat-verify";
 import "dotenv/config";
 
+// Tasks
+import "./tasks/add-market";
+import "./tasks/interaction";
+
 mkdirSync(resolve(__dirname, "..", "artifacts", "build-info"), { recursive: true });
 
 const SEPOLIA_RPC_URL = process.env.SEPOLIA_RPC_URL || "";
