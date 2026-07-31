@@ -3,7 +3,8 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import "@nomicfoundation/hardhat-toolbox-viem";
 import "@nomicfoundation/hardhat-verify";
-import "dotenv/config";
+import dotenv from "dotenv";
+dotenv.config({ path: resolve(__dirname, "..", ".env") });
 
 // Tasks
 import "./tasks/add-market";
